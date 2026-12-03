@@ -1,16 +1,11 @@
 package dao;
 
 import model.Transaction;
-import java.math.BigDecimal;
 import java.sql.*;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 public class TransactionDAO {
-
-    private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     public boolean recordTransaction(Transaction tx) {
         String sql = """
@@ -22,9 +17,9 @@ public class TransactionDAO {
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, tx.getAccountNumber());
-            pstmt.setString(2, tx.getTransactionType());
-            pstmt.setBigDecimal(3, tx.getAmount());
-            pstmt.setString(4, tx.getTransactionDate().format(FORMATTER));
+            pstmt.setString(2, tx.getType());
+            pstmt.setDouble(3, tx.getAmount());
+            pstmt.setString(4, tx.getTimestamp() != null ? tx.getTimestamp().toString() : "");
 
             return pstmt.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -43,20 +38,12 @@ public class TransactionDAO {
             pstmt.setString(1, accountNumber);
             try (ResultSet rs = pstmt.executeQuery()) {
                 while (rs.next()) {
-                    int id = rs.getInt("transaction_id");
+                    String txId = String.valueOf(rs.getInt("transaction_id"));
                     String accNum = rs.getString("account_number");
                     String type = rs.getString("transaction_type");
-                    BigDecimal amount = BigDecimal.valueOf(rs.getDouble("amount"));
-                    String dateStr = rs.getString("transaction_date");
+                    double amount = rs.getDouble("amount");
 
-                    LocalDateTime dateTime;
-                    try {
-                        dateTime = LocalDateTime.parse(dateStr, FORMATTER);
-                    } catch (Exception ex) {
-                        dateTime = LocalDateTime.now();
-                    }
-
-                    list.add(new Transaction(id, accNum, type, amount, dateTime));
+                    list.add(new Transaction(txId, accNum, type, amount));
                 }
             }
         } catch (SQLException e) {

@@ -20,8 +20,8 @@ public class CustomerDAO {
             pstmt.setString(2, customer.getFirstName());
             pstmt.setString(3, customer.getSurname());
             pstmt.setString(4, customer.getAddress());
-            pstmt.setString(5, customer.getContactDetails());
-            pstmt.setString(6, customer.getPasswordHash());
+            pstmt.setString(5, "");
+            pstmt.setString(6, "");
 
             return pstmt.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -48,25 +48,6 @@ public class CustomerDAO {
         return null;
     }
 
-    public Customer authenticate(String customerId, String passwordHash) {
-        String sql = "SELECT * FROM customers WHERE customer_id = ? AND password_hash = ?";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setString(1, customerId);
-            pstmt.setString(2, passwordHash);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    return mapRow(rs);
-                }
-            }
-        } catch (SQLException e) {
-            System.err.println("Error authenticating customer: " + e.getMessage());
-        }
-        return null;
-    }
-
     public List<Customer> findAll() {
         List<Customer> list = new ArrayList<>();
         String sql = "SELECT * FROM customers ORDER BY customer_id";
@@ -89,9 +70,7 @@ public class CustomerDAO {
             rs.getString("customer_id"),
             rs.getString("first_name"),
             rs.getString("surname"),
-            rs.getString("address"),
-            rs.getString("contact_details"),
-            rs.getString("password_hash")
+            rs.getString("address")
         );
     }
 }

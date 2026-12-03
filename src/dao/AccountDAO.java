@@ -1,12 +1,13 @@
 package dao;
 
 import model.*;
-import java.math.BigDecimal;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class AccountDAO {
+
+    private final CustomerDAO customerDAO = new CustomerDAO();
 
     public boolean saveAccount(Account account) {
         String sql = """
@@ -14,13 +15,21 @@ public class AccountDAO {
             VALUES (?, ?, ?, ?, ?, ?)
             """;
 
+        String customerId = account.getOwner() != null ? account.getOwner().getCustomerId() : "";
+        String accountType = switch (account) {
+            case SavingsAccount ignored -> "SAVINGS";
+            case InvestmentAccount ignored -> "INVESTMENT";
+            case ChequeAccount ignored -> "CHEQUE";
+            default -> account.getClass().getSimpleName().toUpperCase();
+        };
+
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, account.getAccountNumber());
-            pstmt.setString(2, account.getCustomerId());
-            pstmt.setString(3, account.getAccountType());
-            pstmt.setBigDecimal(4, account.getBalance());
+            pstmt.setString(2, customerId);
+            pstmt.setString(3, accountType);
+            pstmt.setDouble(4, account.getBalance());
 
             if (account instanceof ChequeAccount cheque) {
                 pstmt.setString(5, cheque.getCompanyName());
@@ -91,13 +100,13 @@ public class AccountDAO {
         return accounts;
     }
 
-    public boolean updateBalance(String accountNumber, BigDecimal newBalance) {
+    public boolean updateBalance(String accountNumber, double newBalance) {
         String sql = "UPDATE accounts SET balance = ? WHERE account_number = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            pstmt.setBigDecimal(1, newBalance);
+            pstmt.setDouble(1, newBalance);
             pstmt.setString(2, accountNumber);
             return pstmt.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -110,15 +119,18 @@ public class AccountDAO {
         String accNum = rs.getString("account_number");
         String custId = rs.getString("customer_id");
         String type = rs.getString("account_type");
-        BigDecimal balance = BigDecimal.valueOf(rs.getDouble("balance"));
+        double balance = rs.getDouble("balance");
+        Customer owner = customerDAO.findById(custId);
+        String branch = "Main";
 
         return switch (type.toUpperCase()) {
-            case "SAVINGS" -> new SavingsAccount(accNum, custId, balance);
-            case "INVESTMENT" -> new InvestmentAccount(accNum, custId, balance);
+            case "SAVINGS" -> new SavingsAccount(accNum, balance, branch, owner);
+            case "INVESTMENT" -> new InvestmentAccount(accNum, balance, branch, owner);
             case "CHEQUE" -> new ChequeAccount(
                 accNum,
-                custId,
                 balance,
+                branch,
+                owner,
                 rs.getString("company_name"),
                 rs.getString("company_address")
             );
